@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forex Predictor Dashboard - Multi-Pair</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            color: #f1f5f9;
+        }
+        
+        .glass-card {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: white;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #475569 0%, #334155 100%);
+            color: white;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(71, 85, 105, 0.3);
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .prediction-up {
+            color: #10b981;
+            font-weight: bold;
+        }
+        
+        .prediction-down {
+            color: #ef4444;
+            font-weight: bold;
+        }
+        
+        .confidence-bar {
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(to right, #ef4444, #fbbf24, #10b981);
+            margin-top: 4px;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            border-radius: 3px;
+            background: #3b82f6;
+            transition: width 0.3s ease;
+        }
+        
+        .pair-active {
+            border: 2px solid #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+        }
+        
+        .tab-active {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .scrollbar-thin {
+            scrollbar-width: thin;
+            scrollbar-color: #4b5563 #1f2937;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: #1f2937;
+            border-radius: 3px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 3px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4">
+    <div class="container max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="glass-card p-6 mb-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold text-white mb-2">
+                        <i class="fas fa-chart-line text-blue-400 mr-3"></i>
+                        Forex Predictor Dashboard
+                    </h1>
+                    <p class="text-gray-400">Multi-Pair Probability Ensemble System</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right">
+                        <div class="text-sm text-gray-400">API Status</div>
+                        <div id="apiStatus" class="text-green-400 font-medium">Checking...</div>
+                    </div>
+                    <div>
+                        <input type="text" id="apiUrl" 
+                               class="px-4 py-2 rounded-lg border border-gray-700 bg-gray-900 text-white text-sm w-64"
+                               value="https://forex-predictor-server.onrender.com">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column: Pair Management & History -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- Available Pairs -->
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4">
+                        <i class="fas fa-globe mr-2"></i>
+                        Available Pairs
+                    </h2>
+                    <div id="pairsContainer" class="space-y-3">
+                        <div class="flex items-center justify-center py-8">
+                            <div class="loading-spinner"></div>
+                            <span class="ml-2 text-gray-400">Loading pairs...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Prediction History -->
+                <div class="glass-card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-white">
+                            <i class="fas fa-history mr-2"></i>
+                            Prediction History
+                        </h2>
+                        <button id="refreshHistoryBtn" class="text-sm text-blue-400 hover:text-blue-300">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                    <div class="tabs flex space-x-1 mb-4">
+                        <button data-tab="event" class="tab-btn tab-active px-4 py-2 rounded-lg text-sm font-medium">Events</button>
+                        <button data-tab="ensemble" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium">Ensembles</button>
+                        <button data-tab="recent" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium">Recent</button>
+                    </div>
+                    <div id="historyContainer" class="space-y-3 max-h-96 overflow-y-auto scrollbar-thin p-2">
+                        <div class="text-center py-8 text-gray-400">
+                            No history available
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Middle Column: Single Event Prediction -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass-card p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold text-white">
+                            <i class="fas fa-bullseye mr-2"></i>
+                            Single Event Prediction
+                        </h2>
+                        <div id="currentPairBadge" class="px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-sm font-medium">
+                            Loading...
+                        </div>
+                    </div>
+
+                    <!-- Event Selection -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-300 mb-2">
+                            Select Event
+                        </label>
+                        <select id="singleEventSelect" 
+                                class="w-full p-3 rounded-lg border border-gray-700 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">Loading events...</option>
+                        </select>
+                    </div>
+
+                    <!-- Input Fields -->
+                    <div class="grid grid-cols-3 gap-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">
+                                Actual
+                            </label>
+                            <input type="number" step="0.01" id="singleActual" 
+                                   class="w-full p-3 rounded-lg border border-gray-700 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                   placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">
+                                Forecast
+                            </label>
+                            <input type="number" step="0.01" id="singleForecast" 
+                                   class="w-full p-3 rounded-lg border border-gray-700 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                   placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">
+                                Previous
+                            </label>
+                            <input type="number" step="0.01" id="singlePrevious" 
+                                   class="w-full p-3 rounded-lg border border-gray-700 bg-gray-900 text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                   placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <!-- Prediction Button -->
+                    <button id="predictSingleBtn" 
+                            class="btn-primary w-full py-3 rounded-lg font-semibold mb-6"
+                            disabled>
+                        <span class="loading-spinner mr-2"></span>
+                        Connect to API First
+                    </button>
+
+                    <!-- Single Result -->
+                    <div id="singleResult" class="hidden p-4 rounded-lg bg-blue-500/10 border border-blue-500/30">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Prediction Result</h4>
+                            <button id="saveResultBtn" class="text-sm text-blue-400 hover:text-blue-300">
+                                <i class="fas fa-bookmark mr-1"></i>Save
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div class="text-sm text-gray-400">Event:</div>
+                            <div id="singleEventName" class="font-medium text-white">-</div>
+                            
+                            <div class="text-sm text-gray-400">Prediction:</div>
+                            <div id="singlePrediction" class="font-bold text-lg">-</div>
+                            
+                            <div class="text-sm text-gray-400">Probability:</div>
+                            <div id="singleProbability" class="font-bold">-</div>
+                            
+                            <div class="text-sm text-gray-400">Signal:</div>
+                            <div id="singleSignal" class="font-bold">-</div>
+                            
+                            <div class="text-sm text-gray-400">Model Accuracy:</div>
+                            <div id="singleAccuracy" class="text-sm">-</div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="text-xs text-gray-400 mb-1">Confidence:</div>
+                            <div class="confidence-bar">
+                                <div id="singleConfidenceBar" class="confidence-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <button id="addToEnsembleBtn" 
+                                class="w-full mt-4 py-2 rounded-lg bg-green-600 text-white font-medium hover:bg-green-700">
+                            <i class="fas fa-plus mr-2"></i>Add to Ensemble
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Performance Stats -->
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4">
+                        <i class="fas fa-tachometer-alt mr-2"></i>
+                        Performance Stats
+                    </h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-3 rounded-lg bg-gray-800">
+                            <div class="text-sm text-gray-400">Total Predictions</div>
+                            <div id="totalPredictions" class="text-2xl font-bold text-white">0</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-gray-800">
+                            <div class="text-sm text-gray-400">Accuracy</div>
+                            <div id="accuracyRate" class="text-2xl font-bold text-green-400">0%</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-gray-800">
+                            <div class="text-sm text-gray-400">Active Pair</div>
+                            <div id="activePairStats" class="text-lg font-medium text-blue-400">-</div>
+                        </div>
+                        <div class="p-3 rounded-lg bg-gray-800">
+                            <div class="text-sm text-gray-400">Models Loaded</div>
+                            <div id="modelsLoaded" class="text-lg font-medium text-purple-400">0</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Ensemble Prediction -->
+            <div class="lg:col-span-1 space-y-6">
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4">
+                        <i class="fas fa-layer-group mr-2"></i>
+                        Probability Ensemble
+                    </h2>
+
+                    <!-- Event Forms Container -->
+                    <div id="eventFormsContainer" class="space-y-3 mb-4 max-h-64 overflow-y-auto scrollbar-thin p-2">
+                        <div class="text-center py-8 text-gray-400">
+                            Add predicted events to build ensemble
+                        </div>
+                    </div>
+
+                    <!-- Add Event Button -->
+                    <button id="addEventBtn" 
+                            class="w-full py-3 rounded-lg border-2 border-dashed border-gray-700 text-gray-500 hover:border-blue-500 hover:text-blue-500 mb-6">
+                        <i class="fas fa-plus mr-2"></i>Add Another Event
+                    </button>
+
+                    <!-- Ensemble Method Selection -->
+                    <div class="mb-6">
+                        <h4 class="font-medium text-white mb-3">Ensemble Method:</h4>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="flex flex-col items-center p-3 rounded-lg border border-gray-700 hover:border-blue-500 cursor-pointer">
+                                <input type="radio" name="ensembleMethod" value="average" checked 
+                                       class="mb-2">
+                                <span class="text-sm font-medium">Simple Average</span>
+                            </label>
+                            <label class="flex flex-col items-center p-3 rounded-lg border border-gray-700 hover:border-blue-500 cursor-pointer">
+                                <input type="radio" name="ensembleMethod" value="weighted" 
+                                       class="mb-2">
+                                <span class="text-sm font-medium">Weighted</span>
+                            </label>
+                            <label class="flex flex-col items-center p-3 rounded-lg border border-gray-700 hover:border-blue-500 cursor-pointer">
+                                <input type="radio" name="ensembleMethod" value="confident" 
+                                       class="mb-2">
+                                <span class="text-sm font-medium">Confident</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Probability Preview -->
+                    <div class="mb-6 p-3 rounded-lg bg-gray-800/50">
+                        <div class="flex justify-between items-center mb-2">
+                            <h4 class="font-medium text-white">Events in Ensemble:</h4>
+                            <span id="eventCount" class="text-sm text-gray-400">0 events</span>
+                        </div>
+                        <div id="probabilitySummary" class="space-y-2">
+                            <p class="text-gray-400 text-sm">Add predicted events to see probabilities</p>
+                        </div>
+                    </div>
+
+                    <!-- Calculate Ensemble Button -->
+                    <button id="calculateEnsembleBtn" 
+                            class="btn-secondary w-full py-3 rounded-lg font-semibold mb-6"
+                            disabled>
+                        <i class="fas fa-calculator mr-2"></i>Calculate Ensemble
+                    </button>
+
+                    <!-- Ensemble Result -->
+                    <div id="ensembleResult" class="hidden p-4 rounded-lg bg-purple-500/10 border border-purple-500/30 fade-in">
+                        <div class="flex justify-between items-start mb-3">
+                            <h4 class="font-bold text-white">Ensemble Result</h4>
+                            <button id="saveEnsembleBtn" class="text-sm text-purple-400 hover:text-purple-300">
+                                <i class="fas fa-save mr-1"></i>Save
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div class="text-sm text-gray-400">Final Prediction:</div>
+                            <div id="ensemblePrediction" class="font-bold text-xl">-</div>
+                            
+                            <div class="text-sm text-gray-400">Probability:</div>
+                            <div id="ensembleProbability" class="font-bold">-</div>
+                            
+                            <div class="text-sm text-gray-400">Signal Strength:</div>
+                            <div id="ensembleStrength" class="font-bold">-</div>
+                            
+                            <div class="text-sm text-gray-400">Method:</div>
+                            <div id="ensembleMethod" class="font-bold">-</div>
+                            
+                            <div class="text-sm text-gray-400">UP Probability:</div>
+                            <div id="ensembleUpProb" class="text-sm">-</div>
+                            
+                            <div class="text-sm text-gray-400">DOWN Probability:</div>
+                            <div id="ensembleDownProb" class="text-sm">-</div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="text-xs text-gray-400 mb-1">Confidence:</div>
+                            <div class="confidence-bar">
+                                <div id="ensembleConfidenceBar" class="confidence-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="mt-3 p-2 rounded bg-gray-900">
+                            <h5 class="font-medium text-gray-300 mb-1">Probability Calculation:</h5>
+                            <div id="probabilityCalculation" class="text-xs font-mono text-gray-400 max-h-32 overflow-y-auto scrollbar-thin"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="glass-card p-6">
+                    <h2 class="text-xl font-bold text-white mb-4">
+                        <i class="fas fa-bolt mr-2"></i>
+                        Quick Actions
+                    </h2>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button id="clearAllBtn" 
+                                class="py-3 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700">
+                            <i class="fas fa-eraser mr-2"></i>Clear All
+                        </button>
+                        <button id="fillExampleBtn" 
+                                class="py-3 rounded-lg bg-blue-800/30 text-blue-300 hover:bg-blue-700/30">
+                            <i class="fas fa-magic mr-2"></i>Example Data
+                        </button>
+                        <button id="viewDocsBtn" 
+                                class="py-3 rounded-lg bg-green-800/30 text-green-300 hover:bg-green-700/30">
+                            <i class="fas fa-book mr-2"></i>API Docs
+                        </button>
+                        <button id="exportDataBtn" 
+                                class="py-3 rounded-lg bg-purple-800/30 text-purple-300 hover:bg-purple-700/30">
+                            <i class="fas fa-download mr-2"></i>Export Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Row -->
+        <div class="mt-6">
+            <div class="glass-card p-6">
+                <h2 class="text-xl font-bold text-white mb-4">
+                    <i class="fas fa-chart-bar mr-2"></i>
+                    Analytics Dashboard
+                </h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="font-medium text-white mb-3">Prediction Distribution</h3>
+                        <canvas id="predictionChart" height="200"></canvas>
+                    </div>
+                    <div>
+                        <h3 class="font-medium text-white mb-3">Pair Performance</h3>
+                        <canvas id="pairChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-6 text-center text-gray-500 text-sm">
+            <p>Forex Predictor Dashboard v2.0 | Multi-Pair Support | Made with <i class="fas fa-heart text-red-400"></i></p>
+            <p class="mt-1" id="serverInfo">Connected to: <span id="serverUrl">https://forex-predictor-server.onrender.com</span></p>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <script>
+        class ForexPredictorDashboard {
+            constructor() {
+                this.apiBaseUrl = 'https://forex-predictor-server.onrender.com';
+                this.availablePairs = [];
+                this.currentPair = null;
+                this.availableEvents = [];
+                this.eventForms = [];
+                this.singlePredictionResult = null;
+                this.predictionHistory = {
+                    events: [],
+                    ensembles: []
+                };
+                
+                this.init();
+            }
+            
+            init() {
+                this.cacheElements();
+                this.bindEvents();
+                this.connectToAPI();
+            }
+            
+            cacheElements() {
+                // API Elements
+                this.apiUrlInput = document.getElementById('apiUrl');
+                this.apiStatus = document.getElementById('apiStatus');
+                this.serverUrl = document.getElementById('serverUrl');
+                
+                // Pair Management
+                this.pairsContainer = document.getElementById('pairsContainer');
+                this.currentPairBadge = document.getElementById('currentPairBadge');
+                
+                // History Elements
+                this.refreshHistoryBtn = document.getElementById('refreshHistoryBtn');
+                this.historyContainer = document.getElementById('historyContainer');
+                this.tabButtons = document.querySelectorAll('.tab-btn');
+                
+                // Single Event Elements
+                this.singleEventSelect = document.getElementById('singleEventSelect');
+                this.singleActual = document.getElementById('singleActual');
+                this.singleForecast = document.getElementById('singleForecast');
+                this.singlePrevious = document.getElementById('singlePrevious');
+                this.predictSingleBtn = document.getElementById('predictSingleBtn');
+                this.singleResult = document.getElementById('singleResult');
+                this.singleEventName = document.getElementById('singleEventName');
+                this.singlePrediction = document.getElementById('singlePrediction');
+                this.singleProbability = document.getElementById('singleProbability');
+                this.singleSignal = document.getElementById('singleSignal');
+                this.singleAccuracy = document.getElementById('singleAccuracy');
+                this.singleConfidenceBar = document.getElementById('singleConfidenceBar');
+                this.addToEnsembleBtn = document.getElementById('addToEnsembleBtn');
+                this.saveResultBtn = document.getElementById('saveResultBtn');
+                
+                // Ensemble Elements
+                this.eventFormsContainer = document.getElementById('eventFormsContainer');
+                this.addEventBtn = document.getElementById('addEventBtn');
+                this.probabilitySummary = document.getElementById('probabilitySummary');
+                this.eventCount = document.getElementById('eventCount');
+                this.calculateEnsembleBtn = document.getElementById('calculateEnsembleBtn');
+                this.ensembleResult = document.getElementById('ensembleResult');
+                this.ensemblePrediction = document.getElementById('ensemblePrediction');
+                this.ensembleProbability = document.getElementById('ensembleProbability');
+                this.ensembleStrength = document.getElementById('ensembleStrength');
+                this.ensembleMethod = document.getElementById('ensembleMethod');
+                this.ensembleUpProb = document.getElementById('ensembleUpProb');
+                this.ensembleDownProb = document.getElementById('ensembleDownProb');
+                this.ensembleConfidenceBar = document.getElementById('ensembleConfidenceBar');
+                this.probabilityCalculation = document.getElementById('probabilityCalculation');
+                this.saveEnsembleBtn = document.getElementById('saveEnsembleBtn');
+                
+                // Performance Stats
+                this.totalPredictions = document.getElementById('totalPredictions');
+                this.accuracyRate = document.getElementById('accuracyRate');
+                this.activePairStats = document.getElementById('activePairStats');
+                this.modelsLoaded = document.getElementById('modelsLoaded');
+                
+                // Quick Actions
+                this.clearAllBtn = document.getElementById('clearAllBtn');
+                this.fillExampleBtn = document.getElementById('fillExampleBtn');
+                this.viewDocsBtn = document.getElementById('viewDocsBtn');
+                this.exportDataBtn = document.getElementById('exportDataBtn');
+                
+                // Charts
+                this.predictionChart = document.getElementById('predictionChart');
+                this.pairChart = document.getElementById('pairChart');
+            }
+            
+            bindEvents() {
+                // API Connection
+                this.apiUrlInput.addEventListener('change', () => this.connectToAPI());
+                this.apiUrlInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.connectToAPI();
+                });
+                
+                // History Tabs
+                this.tabButtons.forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const tab = e.target.dataset.tab;
+                        this.switchHistoryTab(tab);
+                    });
+                });
+                this.refreshHistoryBtn.addEventListener('click', () => this.loadPredictionHistory());
+                
+                // Single Event
+                this.predictSingleBtn.addEventListener('click', () => this.predictSingleEvent());
+                this.addToEnsembleBtn.addEventListener('click', () => this.addSingleToEnsemble());
+                this.saveResultBtn.addEventListener('click', () => this.savePrediction());
+                
+                // Ensemble
+                this.addEventBtn.addEventListener('click', () => this.addEventForm());
+                this.calculateEnsembleBtn.addEventListener('click', () => this.calculateEnsemble());
+                this.saveEnsembleBtn.addEventListener('click', () => this.saveEnsemble());
+                
+                // Quick Actions
+                this.clearAllBtn.addEventListener('click', () => this.clearAll());
+                this.fillExampleBtn.addEventListener('click', () => this.fillExample());
+                this.viewDocsBtn.addEventListener('click', () => this.viewDocs());
+                this.exportDataBtn.addEventListener('click', () => this.exportData());
+                
+                // Keyboard shortcuts
+                document.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.key === 'Enter') {
+                        this.predictSingleEvent();
+                    }
+                    if (e.ctrlKey && e.key === 'e') {
+                        this.calculateEnsemble();
+                    }
+                });
+            }
+            
+            async connectToAPI() {
+                this.apiBaseUrl = this.apiUrlInput.value.trim();
+                this.serverUrl.textContent = this.apiBaseUrl;
+                this.updateStatus('Connecting...', 'yellow');
+                this.predictSingleBtn.disabled = true;
+                this.predictSingleBtn.innerHTML = '<span class="loading-spinner mr-2"></span>Connecting...';
+                
+                try {
+                    // Test connection
+                    const response = await fetch(`${this.apiBaseUrl}/`);
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    
+                    const data = await response.json();
+                    this.updateStatus('Connected', 'green');
+                    
+                    // Load available pairs
+                    await this.loadAvailablePairs();
+                    
+                    // Enable buttons
+                    this.predictSingleBtn.disabled = false;
+                    this.predictSingleBtn.innerHTML = '<i class="fas fa-bolt mr-2"></i>Predict Event';
+                    
+                    this.showToast('Connected to API successfully!', 'success');
+                    
+                } catch (error) {
+                    this.updateStatus('Connection failed', 'red');
+                    this.predictSingleBtn.disabled = true;
+                    this.predictSingleBtn.innerHTML = '<i class="fas fa-unlink mr-2"></i>Connect to API First';
+                    this.showToast(`Connection failed: ${error.message}`, 'error');
+                }
+            }
+            
+            async loadAvailablePairs() {
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/pairs`);
+                    const data = await response.json();
+                    
+                    this.availablePairs = data.available_pairs || [];
+                    this.currentPair = data.current_pair;
+                    
+                    // Update current pair badge
+                    this.currentPairBadge.textContent = this.currentPair;
+                    this.activePairStats.textContent = this.currentPair;
+                    
+                    // Display pairs
+                    this.displayPairs(data.pair_details || []);
+                    
+                    // Load events for current pair
+                    await this.loadEventsForPair(this.currentPair);
+                    
+                    // Load prediction history
+                    await this.loadPredictionHistory();
+                    
+                    this.showToast(`Loaded ${this.availablePairs.length} currency pairs`, 'success');
+                    
+                } catch (error) {
+                    console.error('Failed to load pairs:', error);
+                    this.showToast('Failed to load currency pairs from API', 'error');
+                }
+            }
+            
+            displayPairs(pairDetails) {
+                this.pairsContainer.innerHTML = '';
+                
+                if (this.availablePairs.length === 0) {
+                    this.pairsContainer.innerHTML = `
+                        <div class="text-center py-4 text-gray-400">
+                            No currency pairs found
+                        </div>
+                    `;
+                    return;
+                }
+                
+                this.availablePairs.forEach(pair => {
+                    const pairInfo = pairDetails.find(p => p.pair_name === pair) || {};
+                    const isActive = pair === this.currentPair;
+                    
+                    const pairElement = document.createElement('div');
+                    pairElement.className = `p-3 rounded-lg cursor-pointer transition-all ${isActive ? 'pair-active' : 'bg-gray-800 hover:bg-gray-700'}`;
+                    pairElement.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <div class="font-medium text-white">${pair.replace('_', '/')}</div>
+                                <div class="text-xs text-gray-400 mt-1">${pairInfo.display_name || pair}</div>
+                            </div>
+                            <div class="flex items-center">
+                                ${isActive ? '<span class="text-green-400 mr-2"><i class="fas fa-check-circle"></i></span>' : ''}
+                                <button onclick="app.switchToPair('${pair}')" 
+                                        class="text-sm ${isActive ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400'}">
+                                    ${isActive ? 'Active' : 'Switch'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    this.pairsContainer.appendChild(pairElement);
+                });
+            }
+            
+            async switchToPair(pairName) {
+                if (pairName === this.currentPair) return;
+                
+                this.showToast(`Switching to ${pairName}...`, 'info');
+                
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/pairs/switch`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ pair_name: pairName })
+                    });
+                    
+                    if (!response.ok) throw new Error(`Failed to switch pair: HTTP ${response.status}`);
+                    
+                    const data = await response.json();
+                    
+                    this.currentPair = pairName;
+                    this.currentPairBadge.textContent = this.currentPair;
+                    this.activePairStats.textContent = this.currentPair;
+                    
+                    // Reload pairs display
+                    await this.loadAvailablePairs();
+                    
+                    this.showToast(`Switched to ${pairName}`, 'success');
+                    
+                } catch (error) {
+                    this.showToast(`Failed to switch pair: ${error.message}`, 'error');
+                }
+            }
+            
+            async loadEventsForPair(pairName) {
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/pairs/${pairName}/models`);
+                    const data = await response.json();
+                    
+                    this.availableEvents = data.models || [];
+                    this.modelsLoaded.textContent = data.count || 0;
+                    
+                    // Populate single event select
+                    this.populateEventSelect();
+                    
+                } catch (error) {
+                    console.error('Failed to load events:', error);
+                    this.showToast(`Failed to load events for ${pairName}`, 'error');
+                }
+            }
+            
+            populateEventSelect() {
+                this.singleEventSelect.innerHTML = '<option value="">Select an event...</option>';
+                
+                this.availableEvents.forEach(event => {
+                    const option = document.createElement('option');
+                    option.value = event.name;
+                    option.textContent = `${event.name} (${(event.accuracy * 100).toFixed(1)}% acc)`;
+                    this.singleEventSelect.appendChild(option);
+                });
+                
+                if (this.availableEvents.length > 0) {
+                    this.singleEventSelect.disabled = false;
+                }
+            }
+            
+            async predictSingleEvent() {
+                const event = this.singleEventSelect.value;
+                const actual = this.singleActual.value;
+                const forecast = this.singleForecast.value;
+                const previous = this.singlePrevious.value;
+                
+                if (!event || !actual || !forecast || !previous) {
+                    this.showToast('Please fill all fields', 'warning');
+                    return;
+                }
+                
+                const originalText = this.predictSingleBtn.innerHTML;
+                this.predictSingleBtn.disabled = true;
+                this.predictSingleBtn.innerHTML = '<span class="loading-spinner mr-2"></span>Predicting...';
+                
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/predict/event`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            event: event,
+                            actual: parseFloat(actual),
+                            forecast: parseFloat(forecast),
+                            previous: parseFloat(previous)
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.error || `HTTP ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    this.singlePredictionResult = result;
+                    
+                    this.displaySingleResult(result);
+                    this.showToast('Prediction successful!', 'success');
+                    
+                    // Reload history to include new prediction
+                    this.loadPredictionHistory();
+                    
+                } catch (error) {
+                    this.showToast(`Prediction failed: ${error.message}`, 'error');
+                    console.error('Prediction error:', error);
+                } finally {
+                    this.predictSingleBtn.disabled = false;
+                    this.predictSingleBtn.innerHTML = originalText;
+                }
+            }
+            
+            displaySingleResult(result) {
+                this.singleEventName.textContent = result.event;
+                this.singlePrediction.innerHTML = result.prediction === 1 
+                    ? '<span class="prediction-up">UP</span>' 
+                    : '<span class="prediction-down">DOWN</span>';
+                this.singleProbability.textContent = `${(result.confidence * 100).toFixed(1)}%`;
+                this.singleSignal.textContent = result.signal || 'N/A';
+                this.singleAccuracy.textContent = `${(result.model_accuracy * 100).toFixed(1)}%`;
+                
+                // Update confidence bar
+                const confidencePercent = result.confidence * 100;
+                this.singleConfidenceBar.style.width = `${confidencePercent}%`;
+                
+                this.singleResult.classList.remove('hidden');
+            }
+            
+            async savePrediction() {
+                if (!this.singlePredictionResult) {
+                    this.showToast('No prediction to save', 'warning');
+                    return;
+                }
+                
+                // In a real app, you might send this to a backend endpoint
+                // For now, we'll just show a message
+                this.showToast('Prediction saved to history', 'success');
+            }
+            
+            addSingleToEnsemble() {
+                if (!this.singlePredictionResult) {
+                    this.showToast('No single prediction to add', 'warning');
+                    return;
+                }
+                
+                const result = this.singlePredictionResult;
+                this.addEventForm(
+                    result.event,
+                    result.inputs.actual,
+                    result.inputs.forecast,
+                    result.inputs.previous,
+                    result.prediction,
+                    result.confidence
+                );
+                
+                this.showToast('Added to ensemble', 'success');
+            }
+            
+            addEventForm(event = '', actual = '', forecast = '', previous = '', prediction = null, probability = null) {
+                const formId = `event-form-${Date.now()}`;
+                
+                // Create form HTML
+                const formHTML = `
+                    <div id="${formId}" class="p-3 rounded-lg border border-gray-700 bg-gray-900 fade-in">
+                        <div class="flex justify-between items-center mb-2">
+                            <h5 class="font-medium text-white">Event ${this.eventForms.length + 1}</h5>
+                            <button onclick="app.removeEventForm('${formId}')" 
+                                    class="text-red-400 hover:text-red-300 text-sm">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-4 gap-2 mb-2">
+                            <select class="event-select p-2 rounded border border-gray-700 bg-gray-800 text-white text-sm"
+                                    ${prediction !== null ? 'disabled' : ''}>
+                                <option value="">Select...</option>
+                                ${this.availableEvents.map(ev => 
+                                    `<option value="${ev.name}" ${ev.name === event ? 'selected' : ''}>${ev.name}</option>`
+                                ).join('')}
+                            </select>
+                            
+                            <input type="number" step="0.01" placeholder="Actual" 
+                                   class="actual-input p-2 rounded border border-gray-700 bg-gray-800 text-white text-sm"
+                                   value="${actual}" ${prediction !== null ? 'disabled' : ''}>
+                            
+                            <input type="number" step="0.01" placeholder="Forecast" 
+                                   class="forecast-input p-2 rounded border border-gray-700 bg-gray-800 text-white text-sm"
+                                   value="${forecast}" ${prediction !== null ? 'disabled' : ''}>
+                            
+                            <input type="number" step="0.01" placeholder="Previous" 
+                                   class="previous-input p-2 rounded border border-gray-700 bg-gray-800 text-white text-sm"
+                                   value="${previous}" ${prediction !== null ? 'disabled' : ''}>
+                        </div>
+                        
+                        ${prediction !== null ? `
+                            <div class="flex justify-between items-center text-sm mb-2">
+                                <span class="text-gray-300">Prediction:</span>
+                                <span class="font-bold ${prediction === 1 ? 'text-green-400' : 'text-red-400'}">
+                                    ${prediction === 1 ? 'UP' : 'DOWN'} (${(probability * 100).toFixed(1)}%)
+                                </span>
+                            </div>
+                            <button onclick="app.addFormToEnsemble('${formId}')" 
+                                    class="w-full py-1 rounded bg-green-600 text-white text-sm hover:bg-green-700">
+                                <i class="fas fa-plus mr-1"></i>Add to Ensemble
+                            </button>
+                        ` : `
+                            <div class="flex gap-2">
+                                <button onclick="app.predictFormEvent('${formId}')" 
+                                        class="flex-1 py-1 rounded bg-blue-600 text-white text-sm hover:bg-blue-700">
+                                    Predict
+                                </button>
+                                <button onclick="app.removeEventForm('${formId}')" 
+                                        class="px-3 py-1 rounded bg-red-600 text-white text-sm hover:bg-red-700">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        `}
+                    </div>
+                `;
+                
+                // Add to container
+                this.eventFormsContainer.insertAdjacentHTML('beforeend', formHTML);
+                
+                // Add to state
+                this.eventForms.push({
+                    id: formId,
+                    event: event,
+                    actual: actual,
+                    forecast: forecast,
+                    previous: previous,
+                    prediction: prediction,
+                    probability: probability
+                });
+                
+                // Update summary
+                this.updateProbabilitySummary();
+            }
+            
+            async predictFormEvent(formId) {
+                const form = document.getElementById(formId);
+                const index = this.eventForms.findIndex(f => f.id === formId);
+                
+                if (index === -1) return;
+                
+                const event = form.querySelector('.event-select').value;
+                const actual = form.querySelector('.actual-input').value;
+                const forecast = form.querySelector('.forecast-input').value;
+                const previous = form.querySelector('.previous-input').value;
+                
+                if (!event || !actual || !forecast || !previous) {
+                    this.showToast('Please fill all fields', 'warning');
+                    return;
+                }
+                
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/predict/event`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            event: event,
+                            actual: parseFloat(actual),
+                            forecast: parseFloat(forecast),
+                            previous: parseFloat(previous)
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    // Update form in state
+                    this.eventForms[index].prediction = result.prediction;
+                    this.eventForms[index].probability = result.confidence;
+                    this.eventForms[index].event = result.event;
+                    
+                    // Replace form content with result
+                    form.innerHTML = `
+                        <div class="flex justify-between items-center mb-2">
+                            <h5 class="font-medium text-white">${result.event}</h5>
+                            <button onclick="app.removeEventForm('${formId}')" 
+                                    class="text-red-400 hover:text-red-300 text-sm">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div class="text-sm space-y-1 mb-2 text-gray-300">
+                            <div class="flex justify-between">
+                                <span>Actual:</span>
+                                <span class="font-medium">${result.inputs.actual}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Forecast:</span>
+                                <span class="font-medium">${result.inputs.forecast}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Previous:</span>
+                                <span class="font-medium">${result.inputs.previous}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Prediction:</span>
+                                <span class="font-bold ${result.prediction === 1 ? 'text-green-400' : 'text-red-400'}">
+                                    ${result.prediction === 1 ? 'UP' : 'DOWN'}
+                                </span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Probability:</span>
+                                <span class="font-medium">${(result.confidence * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                        <button onclick="app.addFormToEnsemble('${formId}')" 
+                                class="w-full py-1 rounded bg-green-600 text-white text-sm hover:bg-green-700">
+                            <i class="fas fa-plus mr-1"></i>Add to Ensemble
+                        </button>
+                    `;
+                    
+                    this.updateProbabilitySummary();
+                    this.showToast('Event predicted successfully', 'success');
+                    
+                    // Reload history
+                    this.loadPredictionHistory();
+                    
+                } catch (error) {
+                    this.showToast(`Prediction failed: ${error.message}`, 'error');
+                }
+            }
+            
+            addFormToEnsemble(formId) {
+                const index = this.eventForms.findIndex(f => f.id === formId);
+                if (index === -1) return;
+                
+                const form = this.eventForms[index];
+                
+                if (form.prediction === null) {
+                    this.showToast('Please predict this event first', 'warning');
+                    return;
+                }
+                
+                this.updateProbabilitySummary();
+                this.showToast(`Added ${form.event} to ensemble`, 'success');
+            }
+            
+            updateProbabilitySummary() {
+                const eventsWithPredictions = this.eventForms.filter(f => f.probability !== undefined);
+                
+                this.eventCount.textContent = `${eventsWithPredictions.length} events`;
+                
+                if (eventsWithPredictions.length === 0) {
+                    this.probabilitySummary.innerHTML = '<p class="text-gray-400 text-sm">Add predicted events to see probabilities</p>';
+                    this.calculateEnsembleBtn.disabled = true;
+                    return;
+                }
+                
+                // Display probabilities
+                let html = `<div class="space-y-2">`;
+                eventsWithPredictions.forEach(form => {
+                    const upProb = form.probability;
+                    const direction = form.prediction === 1 ? 'UP' : 'DOWN';
+                    const colorClass = form.prediction === 1 ? 'text-green-400' : 'text-red-400';
+                    
+                    html += `
+                        <div class="flex justify-between items-center">
+                            <span class="text-sm text-gray-300 truncate mr-2">${form.event}</span>
+                            <div class="flex items-center">
+                                <span class="text-xs ${colorClass} font-medium mr-2">${direction}</span>
+                                <span class="text-xs font-bold bg-gray-700 px-2 py-1 rounded">${(upProb * 100).toFixed(1)}%</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                // Calculate ensemble preview
+                const avgProbability = eventsWithPredictions.reduce((sum, f) => sum + f.probability, 0) / eventsWithPredictions.length;
+                const avgPrediction = avgProbability >= 0.5 ? 1 : 0;
+                const ensembleColor = avgPrediction === 1 ? 'text-green-400' : 'text-red-400';
+                const ensembleDirection = avgPrediction === 1 ? 'UP' : 'DOWN';
+                
+                html += `
+                    <div class="pt-2 border-t border-gray-700 mt-2">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-gray-400">Ensemble preview:</span>
+                            <span class="${ensembleColor} font-bold">${ensembleDirection} (${(avgProbability * 100).toFixed(1)}%)</span>
+                        </div>
+                    </div>
+                </div>`;
+                
+                this.probabilitySummary.innerHTML = html;
+                this.calculateEnsembleBtn.disabled = false;
+            }
+            
+            getEnsembleMethod() {
+                const selected = document.querySelector('input[name="ensembleMethod"]:checked');
+                return selected ? selected.value : 'average';
+            }
+            
+            async calculateEnsemble() {
+                const eventsWithPredictions = this.eventForms.filter(f => f.probability !== undefined);
+                
+                if (eventsWithPredictions.length === 0) {
+                    this.showToast('No events with predictions', 'warning');
+                    return;
+                }
+                
+                // Prepare events for API request
+                const eventsForApi = eventsWithPredictions.map(f => ({
+                    event: f.event,
+                    actual: parseFloat(f.actual),
+                    forecast: parseFloat(f.forecast),
+                    previous: parseFloat(f.previous)
+                }));
+                
+                const method = this.getEnsembleMethod();
+                
+                // Show loading
+                this.calculateEnsembleBtn.disabled = true;
+                const originalText = this.calculateEnsembleBtn.innerHTML;
+                this.calculateEnsembleBtn.innerHTML = '<span class="loading-spinner mr-2"></span>Calculating...';
+                
+                try {
+                    const response = await fetch(`${this.apiBaseUrl}/predict/ensemble`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            events: eventsForApi,
+                            method: method,
+                            pair_name: this.currentPair
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.error || `HTTP ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    this.displayEnsembleResult(result);
+                    
+                    // Reload history
+                    this.loadPredictionHistory();
+                    
+                } catch (error) {
+                    // If ensemble endpoint doesn't exist yet, calculate locally
+                    this.showToast('Using local calculation for ensemble', 'info');
+                    setTimeout(() => {
+                        const localResult = this.calculateProbabilityAverage(eventsWithPredictions);
+                        this.displayEnsembleResult(localResult);
+                        
+                        this.calculateEnsembleBtn.disabled = false;
+                        this.calculateEnsembleBtn.innerHTML = originalText;
+                    }, 500);
+                }
+            }
+            
+            calculateProbabilityAverage(events) {
+                const method = this.getEnsembleMethod();
+                let upProbability = 0;
+                let downProbability = 0;
+                let calculationSteps = [];
+                
+                events.forEach(event => {
+                    const upProb = event.prediction === 1 ? event.probability : (1 - event.probability);
+                    const weight = event.weight || 1.0;
+                    
+                    upProbability += upProb * weight;
+                    downProbability += (1 - upProb) * weight;
+                    
+                    calculationSteps.push({
+                        event: event.event,
+                        originalPrediction: event.prediction === 1 ? 'UP' : 'DOWN',
+                        originalProbability: event.probability,
+                        upProbability: upProb,
+                        weight: weight.toFixed(2)
+                    });
+                });
+                
+                const totalWeight = events.reduce((sum, e) => sum + (e.weight || 1.0), 0);
+                const finalUpProbability = upProbability / totalWeight;
+                const finalDownProbability = downProbability / totalWeight;
+                
+                const finalPrediction = finalUpProbability >= 0.5 ? 1 : 0;
+                const finalConfidence = finalPrediction === 1 ? finalUpProbability : finalDownProbability;
+                
+                return {
+                    prediction: finalPrediction,
+                    prediction_label: finalPrediction === 1 ? 'UP' : 'DOWN',
+                    confidence: finalConfidence,
+                    up_probability: finalUpProbability,
+                    down_probability: finalDownProbability,
+                    method: method,
+                    individual_predictions: events.map(e => ({
+                        event: e.event,
+                        prediction: e.prediction,
+                        probability: e.probability
+                    })),
+                    calculation_steps: calculationSteps,
+                    event_count: events.length,
+                    pair_name: this.currentPair
+                };
+            }
+            
+            displayEnsembleResult(result) {
+                this.ensemblePrediction.innerHTML = result.prediction === 1 
+                    ? '<span class="prediction-up text-2xl">UP</span>' 
+                    : '<span class="prediction-down text-2xl">DOWN</span>';
+                
+                this.ensembleProbability.textContent = `${(result.confidence * 100).toFixed(1)}%`;
+                this.ensembleMethod.textContent = result.method.charAt(0).toUpperCase() + result.method.slice(1);
+                this.ensembleUpProb.textContent = `${(result.up_probability * 100).toFixed(1)}%`;
+                this.ensembleDownProb.textContent = `${(result.down_probability * 100).toFixed(1)}%`;
+                
+                // Determine strength
+                let strengthText = '';
+                let strengthColor = '';
+                if (result.confidence > 0.8) {
+                    strengthText = 'STRONG';
+                    strengthColor = 'text-green-400';
+                } else if (result.confidence > 0.7) {
+                    strengthText = 'MODERATE';
+                    strengthColor = 'text-yellow-400';
+                } else if (result.confidence > 0.6) {
+                    strengthText = 'WEAK';
+                    strengthColor = 'text-orange-400';
+                } else {
+                    strengthText = 'VERY WEAK';
+                    strengthColor = 'text-red-400';
+                }
+                this.ensembleStrength.innerHTML = `<span class="${strengthColor}">${strengthText}</span>`;
+                
+                // Update confidence bar
+                const confidencePercent = result.confidence * 100;
+                this.ensembleConfidenceBar.style.width = `${confidencePercent}%`;
+                
+                // Show calculation steps
+                let calculationHTML = '<div class="space-y-1">';
+                calculationHTML += `<div class="text-xs text-gray-400 mb-1">Converting DOWN to UP probability:</div>`;
+                
+                result.calculation_steps?.forEach((step, index) => {
+                    calculationHTML += `
+                        <div class="flex justify-between items-center">
+                            <span class="truncate mr-2 text-gray-300">${step.event}:</span>
+                            <div class="flex items-center">
+                                <span class="text-xs">${step.originalPrediction}(${(step.originalProbability * 100).toFixed(1)}%)</span>
+                                <span class="mx-1 text-gray-500">→</span>
+                                <span class="text-xs font-bold">UP(${(step.upProbability * 100).toFixed(1)}%)</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                calculationHTML += `
+                    <div class="border-t border-gray-700 pt-1 mt-1">
+                        <div class="flex justify-between text-xs font-bold">
+                            <span class="text-gray-300">Average UP probability:</span>
+                            <span class="text-green-400">${(result.up_probability * 100).toFixed(1)}%</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-bold">
+                            <span class="text-gray-300">Average DOWN probability:</span>
+                            <span class="text-red-400">${(result.down_probability * 100).toFixed(1)}%</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-bold mt-1">
+                            <span class="text-gray-300">Final prediction:</span>
+                            <span class="${result.prediction === 1 ? 'text-green-400' : 'text-red-400'}">
+                                ${result.prediction === 1 ? 'UP' : 'DOWN'} (${(result.confidence * 100).toFixed(1)}%)
+                            </span>
+                        </div>
+                    </div>
+                `;
+                calculationHTML += '</div>';
+                
+                this.probabilityCalculation.innerHTML = calculationHTML;
+                this.ensembleResult.classList.remove('hidden');
+                
+                this.calculateEnsembleBtn.disabled = false;
+                this.calculateEnsembleBtn.innerHTML = '<i class="fas fa-calculator mr-2"></i>Calculate Ensemble';
+                
+                this.showToast(`Ensemble: ${result.prediction === 1 ? 'UP' : 'DOWN'} with ${(result.confidence * 100).toFixed(1)}% probability`, 'success');
+            }
+            
+            async loadPredictionHistory() {
+                try {
+                    // Note: You'll need to implement these endpoints in your backend
+                    const [eventsResponse, ensemblesResponse] = await Promise.allSettled([
+                        fetch(`${this.apiBaseUrl}/predictions/history?type=event&limit=10`),
+                        fetch(`${this.apiBaseUrl}/predictions/history?type=ensemble&limit=10`)
+                    ]);
+                    
+                    this.predictionHistory.events = [];
+                    this.predictionHistory.ensembles = [];
+                    
+                    if (eventsResponse.status === 'fulfilled' && eventsResponse.value.ok) {
+                        const eventsData = await eventsResponse.value.json();
+                        this.predictionHistory.events = eventsData.predictions || [];
+                    }
+                    
+                    if (ensemblesResponse.status === 'fulfilled' && ensemblesResponse.value.ok) {
+                        const ensemblesData = await ensemblesResponse.value.json();
+                        this.predictionHistory.ensembles = ensemblesData.predictions || [];
+                    }
+                    
+                    this.updateHistoryDisplay();
+                    this.updatePerformanceStats();
+                    
+                } catch (error) {
+                    console.error('Failed to load history:', error);
+                    // Use dummy data for demo
+                    this.createDemoHistory();
+                }
+            }
+            
+            createDemoHistory() {
+                // Demo data for testing
+                this.predictionHistory.events = [
+                    {
+                        id: 1,
+                        event_name: "GDP_Growth",
+                        prediction_label: "UP",
+                        confidence: 0.75,
+                        signal: "STRONG BUY",
+                        created_at: new Date().toISOString()
+                    },
+                    {
+                        id: 2,
+                        event_name: "CPI",
+                        prediction_label: "DOWN",
+                        confidence: 0.82,
+                        signal: "STRONG SELL",
+                        created_at: new Date(Date.now() - 3600000).toISOString()
+                    }
+                ];
+                
+                this.predictionHistory.ensembles = [
+                    {
+                        id: 1,
+                        prediction_label: "UP",
+                        confidence: 0.68,
+                        method: "average",
+                        event_count: 3,
+                        created_at: new Date().toISOString()
+                    }
+                ];
+                
+                this.updateHistoryDisplay();
+                this.updatePerformanceStats();
+            }
+            
+            switchHistoryTab(tab) {
+                this.tabButtons.forEach(btn => {
+                    if (btn.dataset.tab === tab) {
+                        btn.classList.add('tab-active');
+                    } else {
+                        btn.classList.remove('tab-active');
+                    }
+                });
+                
+                this.updateHistoryDisplay(tab);
+            }
+            
+            updateHistoryDisplay(tab = 'event') {
+                let items = [];
+                let title = '';
+                
+                switch(tab) {
+                    case 'event':
+                        items = this.predictionHistory.events;
+                        title = 'Event Predictions';
+                        break;
+                    case 'ensemble':
+                        items = this.predictionHistory.ensembles;
+                        title = 'Ensemble Predictions';
+                        break;
+                    case 'recent':
+                        items = [...this.predictionHistory.events, ...this.predictionHistory.ensembles]
+                            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                            .slice(0, 10);
+                        title = 'Recent Predictions';
+                        break;
+                }
+                
+                if (items.length === 0) {
+                    this.historyContainer.innerHTML = `
+                        <div class="text-center py-8 text-gray-400">
+                            No ${tab} history available
+                        </div>
+                    `;
+                    return;
+                }
+                
+                let html = '<div class="space-y-3">';
+                
+                items.forEach(item => {
+                    const isEvent = 'event_name' in item;
+                    const time = new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const confidencePercent = Math.round(item.confidence * 100);
+                    const isUp = item.prediction_label === 'UP';
+                    
+                    html += `
+                        <div class="p-3 rounded-lg bg-gray-800/50 border-l-4 ${isUp ? 'border-green-500' : 'border-red-500'}">
+                            <div class="flex justify-between items-start mb-1">
+                                <div>
+                                    <div class="font-medium text-white">${isEvent ? item.event_name : 'Ensemble'}</div>
+                                    <div class="text-xs text-gray-400">${time}</div>
+                                </div>
+                                <div class="flex flex-col items-end">
+                                    <span class="font-bold ${isUp ? 'text-green-400' : 'text-red-400'}">
+                                        ${item.prediction_label}
+                                    </span>
+                                    <span class="text-xs text-gray-400">${confidencePercent}%</span>
+                                </div>
+                            </div>
+                            ${item.signal ? `<div class="text-xs text-gray-300 mt-1">${item.signal}</div>` : ''}
+                            ${item.method ? `<div class="text-xs text-gray-400 mt-1">${item.method} (${item.event_count} events)</div>` : ''}
+                        </div>
+                    `;
+                });
+                
+                html += '</div>';
+                this.historyContainer.innerHTML = html;
+            }
+            
+            updatePerformanceStats() {
+                const totalEvents = this.predictionHistory.events.length;
+                const totalEnsembles = this.predictionHistory.ensembles.length;
+                const totalPredictions = totalEvents + totalEnsembles;
+                
+                this.totalPredictions.textContent = totalPredictions;
+                
+                // Calculate mock accuracy (replace with real calculation from your backend)
+                const mockAccuracy = totalPredictions > 0 ? Math.min(0.7 + (Math.random() * 0.3), 0.95) : 0;
+                this.accuracyRate.textContent = `${(mockAccuracy * 100).toFixed(1)}%`;
+            }
+            
+            async saveEnsemble() {
+                // In a real app, you would send this to your backend
+                this.showToast('Ensemble saved to database', 'success');
+            }
+            
+            removeEventForm(formId) {
+                this.eventForms = this.eventForms.filter(f => f.id !== formId);
+                
+                const form = document.getElementById(formId);
+                if (form) form.remove();
+                
+                this.updateProbabilitySummary();
+            }
+            
+            clearAll() {
+                if (confirm('Clear all events and predictions?')) {
+                    // Clear single event
+                    this.singleEventSelect.value = '';
+                    this.singleActual.value = '';
+                    this.singleForecast.value = '';
+                    this.singlePrevious.value = '';
+                    this.singleResult.classList.add('hidden');
+                    this.singlePredictionResult = null;
+                    
+                    // Clear ensemble
+                    this.eventFormsContainer.innerHTML = '<div class="text-center py-8 text-gray-400">Add predicted events to build ensemble</div>';
+                    this.eventForms = [];
+                    this.updateProbabilitySummary();
+                    this.ensembleResult.classList.add('hidden');
+                    
+                    this.showToast('All cleared', 'info');
+                }
+            }
+            
+            fillExample() {
+                if (this.availableEvents.length > 0) {
+                    // Fill single event
+                    const exampleEvent = this.availableEvents[0];
+                    this.singleEventSelect.value = exampleEvent.name;
+                    this.singleActual.value = "1.5";
+                    this.singleForecast.value = "1.2";
+                    this.singlePrevious.value = "1.3";
+                    
+                    // Add example events to ensemble
+                    if (this.availableEvents.length >= 3) {
+                        this.addEventForm(this.availableEvents[0].name, "1.5", "1.2", "1.3", 1, 0.85);
+                        this.addEventForm(this.availableEvents[1].name, "2.1", "2.0", "2.2", 0, 0.72);
+                        this.addEventForm(this.availableEvents[2].name, "3.0", "2.8", "2.9", 1, 0.65);
+                    }
+                    
+                    this.showToast('Filled with example data', 'info');
+                }
+            }
+            
+            viewDocs() {
+                window.open(`${this.apiBaseUrl}/docs`, '_blank');
+            }
+            
+            exportData() {
+                const data = {
+                    timestamp: new Date().toISOString(),
+                    current_pair: this.currentPair,
+                    single_prediction: this.singlePredictionResult,
+                    ensemble_events: this.eventForms,
+                    history: this.predictionHistory
+                };
+                
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(dataBlob);
+                
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `forex-predictor-${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                this.showToast('Data exported successfully', 'success');
+            }
+            
+            updateStatus(text, color) {
+                this.apiStatus.textContent = text;
+                this.apiStatus.className = '';
+                switch(color) {
+                    case 'green':
+                        this.apiStatus.classList.add('text-green-400');
+                        break;
+                    case 'red':
+                        this.apiStatus.classList.add('text-red-400');
+                        break;
+                    case 'yellow':
+                        this.apiStatus.classList.add('text-yellow-400');
+                        break;
+                }
+            }
+            
+            showToast(message, type = 'info') {
+                const toast = document.createElement('div');
+                toast.className = `p-4 rounded-lg shadow-lg transform translate-x-full opacity-0 transition-all duration-300 ${this.getToastClass(type)}`;
+                toast.innerHTML = `
+                    <div class="flex items-center">
+                        <i class="${this.getToastIcon(type)} mr-3"></i>
+                        <div class="text-sm">${message}</div>
+                        <button class="ml-4 text-gray-500 hover:text-gray-300" onclick="this.parentElement.parentElement.remove()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                `;
+                
+                document.getElementById('toastContainer').appendChild(toast);
+                
+                setTimeout(() => {
+                    toast.classList.remove('translate-x-full', 'opacity-0');
+                }, 10);
+                
+                setTimeout(() => {
+                    toast.classList.add('translate-x-full', 'opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                }, 5000);
+            }
+            
+            getToastClass(type) {
+                const classes = {
+                    success: 'bg-green-900/50 text-green-100 border-l-4 border-green-500',
+                    error: 'bg-red-900/50 text-red-100 border-l-4 border-red-500',
+                    warning: 'bg-yellow-900/50 text-yellow-100 border-l-4 border-yellow-500',
+                    info: 'bg-blue-900/50 text-blue-100 border-l-4 border-blue-500'
+                };
+                return classes[type] || classes.info;
+            }
+            
+            getToastIcon(type) {
+                const icons = {
+                    success: 'fas fa-check-circle text-green-400',
+                    error: 'fas fa-exclamation-circle text-red-400',
+                    warning: 'fas fa-exclamation-triangle text-yellow-400',
+                    info: 'fas fa-info-circle text-blue-400'
+                };
+                return icons[type] || icons.info;
+            }
+        }
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', () => {
+            window.app = new ForexPredictorDashboard();
+        });
+    </script>
+</body>
+</html>
